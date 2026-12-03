@@ -12,6 +12,8 @@ This tool analyses SAP Joule scenario prerequisites and identifies common config
 
 > **Using SAP S/4HANA 2023 FPS01 or higher?** Refer to the [2023 compatibility branch](https://github.com/SAP/readiness-tool-for-joule/tree/compat/s4hana-2023) for the corresponding installation guide.
 
+**New to the tool?** Read the [Getting Started — Overview (PDF)](docs/Readiness_Inspection_and_Guidance_Tool_for_Joule_Scenarios_Getting_Started.pdf) for an illustrated introduction to Joule scenario readiness, troubleshooting and remediation guidance.
+
 ![Joule Inspector Capabilities Overview showing capability health summary, top healthy capabilities and the searchable capabilities list](assets/images/capabilities-overview.png)
 
 *Capabilities Overview — consolidated activation and authorisation health across Joule capabilities (example system data).*
@@ -76,6 +78,7 @@ This is an **investigation workflow**, not an automatic fix: activation and role
 
 | I want to… | Read |
 | --- | --- |
+| Get a practical introduction to the tool | [Getting Started — Overview (PDF)](docs/Readiness_Inspection_and_Guidance_Tool_for_Joule_Scenarios_Getting_Started.pdf) — illustrated scenario walkthrough |
 | Understand the tool and terminology | [Overview](docs/overview.md) |
 | Check compatibility and deploy to a development system | [Installation](docs/installation.md) — includes video walkthroughs |
 | Explore individual screens | [Features](docs/features.md) |
@@ -91,10 +94,11 @@ Screenshots illustrate the application in an example SAP landscape; displayed ro
 
 ## 📖 Reference documentation
 
-This Markdown documentation was drafted from the supplied original manuals. Consult them for detailed screen-by-screen instructions:
+The following PDF resources provide an illustrated introduction and detailed screen-by-screen instructions. This Markdown documentation was drafted from the original user and installation manuals.
 
-| Manual | Description |
+| Document | Description |
 | --- | --- |
+| 📙 [Getting Started — Overview](docs/Readiness_Inspection_and_Guidance_Tool_for_Joule_Scenarios_Getting_Started.pdf) | 18-slide introduction covering architecture, scenario investigation, activation and authorisation troubleshooting, Custom Role Analyser and deployment |
 | 📘 [User Guide & Feature Reference](docs/Readiness_Inspection_and_Guidance_Tool_for_Joule_Scenarios_User_Guide.pdf) | 28-page guide covering all screens, workflows and features |
 | 📗 [Installation Guide](docs/Readiness_Inspection_and_Guidance_Tool_for_Joule_Scenarios_Installation_Guide.pdf) | 15-page guide covering prerequisites, abapGit import and PFCG role setup |
 
