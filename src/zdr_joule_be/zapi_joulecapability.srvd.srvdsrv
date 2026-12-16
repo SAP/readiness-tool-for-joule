@@ -23,6 +23,7 @@ define service ZAPI_JouleCapability {
   expose ZCE_DRJ_APIA_COMP_ROLE        as APIACompositeRoles;
   expose ZCE_DRJ_UI5_DEPENDENCY        as UI5Dependencies;
   expose ZZC_DRJ_IMPORTLOG             as ImportLog;
+  expose ZCE_DRJ_SystemContext         as SystemContext;
   expose ZR_DRJ_UserRole               as UserRoles;
   expose ZR_DRJ_AllCDMV1Roles          as AllCDMV1Roles;
   expose ZR_DRJ_AllCDMV2Roles          as AllCDMV2Roles;

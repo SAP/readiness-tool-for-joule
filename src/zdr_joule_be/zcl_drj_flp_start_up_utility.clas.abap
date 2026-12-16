@@ -76,17 +76,19 @@ CLASS zcl_drj_flp_start_up_utility DEFINITION
   " │
   " └─ get_composite_roles_for_roles
   "     └─ /ui2/cl_pfcg_utils=>get_composite_roles_of_roles
-  "
   " USER ROLE / FIORI CONTENT
   "
   " ├─ get_roles_of_user
   " │   └─ /ui2/cl_pfcg_utils=>get_roles_of_user
   " │
   " └─ get_fiori_roles_of_user
-  "     ├─ get_roles_of_user
-  "     ├─ get_catalogs_groups_for_roles
-  "     ├─ get_space_for_roles
-  "     └─ return only roles containing Fiori content
+  "     ├─ read valid user role assignments
+  "     ├─ /ui2/cl_fdm_pfcg_role_api=>get_instance
+  "     │   └─ get_role_items
+  "     │       ├─ single, derived and composite roles
+  "     │       └─ catalogs, groups, spaces and space templates
+  "     ├─ get_role_headers
+  "     └─ return assigned roles containing Fiori content
   "
   " USER START-UP TARGET MAPPINGS
   "
@@ -1604,110 +1606,93 @@ CLASS zcl_drj_flp_start_up_utility IMPLEMENTATION.
 
     TRANSLATE lv_user TO UPPER CASE.
 
+    CLEAR rt_role_name.
+
 *--------------------------------------------------------------------
-* Read all effective roles of the user
+* Read valid role assignments
 *--------------------------------------------------------------------
-    DATA(lt_user_roles) =
-      get_roles_of_user(
-        iv_user = lv_user ).
+    SELECT DISTINCT agr_name
+      FROM agr_users
+      WHERE uname    = @lv_user
+        AND from_dat <= @sy-datum
+        AND to_dat   >= @sy-datum
+        AND exclude  = @space
+      INTO TABLE @DATA(lt_user_roles).
 
     IF lt_user_roles IS INITIAL.
       RETURN.
     ENDIF.
 
 *--------------------------------------------------------------------
-* Build a role range containing only the user's roles
+* Build user-specific role selection
 *--------------------------------------------------------------------
-    DATA lr_user_roles TYPE /ui2/cl_pfcg_utils=>tr_roles.
-
-    lr_user_roles =
-      VALUE #(
-        FOR lv_role IN lt_user_roles
+    DATA(lr_user_roles) =
+      VALUE /ui2/if_fdm_role_api=>ttr_role_id(
+        FOR ls_role IN lt_user_roles
         (
           sign   = 'I'
           option = 'EQ'
-          low    = lv_role
+          low    = ls_role-agr_name
         )
       ).
 
 *--------------------------------------------------------------------
-* Read Fiori catalogs and legacy groups assigned to these roles
+* Resolve direct and inherited Fiori content
 *--------------------------------------------------------------------
-    DATA lt_catalogs TYPE /ui2/cl_pfcg_utils=>tt_catalogs.
-    DATA lt_groups   TYPE /ui2/cl_pfcg_utils=>tt_groups.
+    DATA(lo_role_api) =
+      /ui2/cl_fdm_pfcg_role_api=>get_instance( ).
 
-    /ui2/cl_pfcg_utils=>get_catalogs_groups_for_roles(
-      EXPORTING
-        ir_roles         = lr_user_roles
-        iv_bypass_buffer = abap_false
-      IMPORTING
-        et_catalogs      = lt_catalogs
-        et_groups        = lt_groups ).
+    DATA(lo_role_items) =
+      lo_role_api->get_role_items(
+        itr_role_id                = lr_user_roles
+        iv_include_composite_roles = abap_true
+        iv_include_derived_roles   = abap_true
+        iv_with_catalogs           = abap_true
+        iv_with_groups             = abap_true
+        iv_with_spaces             = abap_true
+        iv_with_space_templates    = abap_true ).
 
-*--------------------------------------------------------------------
-* Read spaces assigned to these roles
-*--------------------------------------------------------------------
-    DATA lt_spaces TYPE /ui2/cl_pfcg_utils=>tt_spaces.
-
-    /ui2/cl_pfcg_utils=>get_space_for_roles(
-      EXPORTING
-        ir_roles         = lr_user_roles
-        iv_bypass_buffer = abap_false
-      IMPORTING
-        et_spaces        = lt_spaces ).
+    IF lo_role_items IS NOT BOUND.
+      RETURN.
+    ENDIF.
 
 *--------------------------------------------------------------------
-* Build a unique set of roles containing Fiori content
+* Collect Fiori-relevant role IDs
 *--------------------------------------------------------------------
+    DATA(lt_role_headers) =
+      lo_role_items->get_role_headers( ).
+
     DATA lt_fiori_roles TYPE HASHED TABLE OF agr_name
       WITH UNIQUE KEY table_line.
 
-    LOOP AT lt_catalogs
-      ASSIGNING FIELD-SYMBOL(<ls_catalog>).
+    LOOP AT lt_role_headers
+      ASSIGNING FIELD-SYMBOL(<ls_header>).
 
-      INSERT <ls_catalog>-role_id
-        INTO TABLE lt_fiori_roles.
-
-    ENDLOOP.
-
-    LOOP AT lt_groups
-      ASSIGNING FIELD-SYMBOL(<ls_group>).
-
-      INSERT <ls_group>-role_id
-        INTO TABLE lt_fiori_roles.
-
-    ENDLOOP.
-
-    LOOP AT lt_spaces
-      ASSIGNING FIELD-SYMBOL(<ls_space>).
-
-      INSERT <ls_space>-role_id
+      INSERT CONV agr_name( <ls_header>-id )
         INTO TABLE lt_fiori_roles.
 
     ENDLOOP.
 
 *--------------------------------------------------------------------
-* Return only user roles that contain Fiori content
+* Restrict result to the user's assigned roles
 *--------------------------------------------------------------------
-    CLEAR rt_role_name.
-
     LOOP AT lt_user_roles
-      INTO DATA(lv_user_role).
+      ASSIGNING FIELD-SYMBOL(<ls_user_role>).
 
       IF line_exists(
            lt_fiori_roles[
-             table_line = lv_user_role
+             table_line = <ls_user_role>-agr_name
            ]
          ).
 
-        APPEND lv_user_role TO rt_role_name.
+        APPEND <ls_user_role>-agr_name TO rt_role_name.
 
       ENDIF.
 
     ENDLOOP.
 
 *--------------------------------------------------------------------
-* Return each role only once
+* Return unique role names
 *--------------------------------------------------------------------
     SORT rt_role_name BY table_line.
 
