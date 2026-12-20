@@ -1,7 +1,7 @@
 {
   "BASEINFO": {
     "FROM": [
-      "AGR_DEFINE",
+      "ZI_DRJ_ROLETYPE",
       "AGR_TEXTS"
     ]
   }

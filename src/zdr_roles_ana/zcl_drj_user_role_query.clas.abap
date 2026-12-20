@@ -7,11 +7,9 @@ CLASS zcl_drj_user_role_query DEFINITION
     INTERFACES if_rap_query_provider.
 
   PROTECTED SECTION.
-
   PRIVATE SECTION.
 
 ENDCLASS.
-
 
 
 CLASS zcl_drj_user_role_query IMPLEMENTATION.
@@ -31,6 +29,10 @@ CLASS zcl_drj_user_role_query IMPLEMENTATION.
         org_flag  TYPE agr_users-org_flag,
         col_flag  TYPE agr_users-col_flag,
         role_text TYPE agr_texts-text,
+
+        "C = Composite, D = Derived, M = Master, S = Single
+        role_type TYPE zr_drj_userrole-roletype,
+
       END OF ty_assignment.
 
     TYPES tt_assignment TYPE STANDARD TABLE OF ty_assignment
@@ -117,7 +119,10 @@ CLASS zcl_drj_user_role_query IMPLEMENTATION.
 *--------------------------------------------------------------------
 * Read effective roles through the shared utility
 *--------------------------------------------------------------------
-    DATA(lt_roles) = zcl_drj_flp_start_up_utility=>get_fiori_roles_of_user( iv_user = lv_user ).
+    DATA(lt_roles) =
+      zcl_drj_flp_start_up_utility=>get_fiori_roles_of_user(
+        iv_user = lv_user
+      ).
 
     SORT lt_roles BY table_line.
 
@@ -136,15 +141,11 @@ CLASS zcl_drj_user_role_query IMPLEMENTATION.
     IF lt_roles IS INITIAL.
 
       IF io_request->is_total_numb_of_rec_requested( ).
-
         io_response->set_total_number_of_records( 0 ).
-
       ENDIF.
 
       IF io_request->is_data_requested( ).
-
         io_response->set_data( lt_result ).
-
       ENDIF.
 
       RETURN.
@@ -157,6 +158,9 @@ CLASS zcl_drj_user_role_query IMPLEMENTATION.
 * An assignment is active when:
 *   FROM_DAT <= today
 *   TO_DAT   >= today
+*
+* Retrieve role classification from the shared CDS view
+* ZI_DRJ_RoleType.
 *--------------------------------------------------------------------
     SELECT FROM agr_users AS user_assignment
 
@@ -164,6 +168,10 @@ CLASS zcl_drj_user_role_query IMPLEMENTATION.
         ON  role_text~agr_name = user_assignment~agr_name
         AND role_text~spras    = @sy-langu
         AND role_text~line     = '00000'
+
+      LEFT OUTER JOIN zi_drj_roletype AS role_classification
+        ON role_classification~RoleName =
+           user_assignment~agr_name
 
       FIELDS
         user_assignment~agr_name,
@@ -173,7 +181,8 @@ CLASS zcl_drj_user_role_query IMPLEMENTATION.
         user_assignment~exclude,
         user_assignment~org_flag,
         user_assignment~col_flag,
-        role_text~text AS role_text
+        role_text~text AS role_text,
+        role_classification~RoleType AS role_type
 
       FOR ALL ENTRIES IN @lt_roles
 
@@ -213,6 +222,7 @@ CLASS zcl_drj_user_role_query IMPLEMENTATION.
       ASSIGNING FIELD-SYMBOL(<ls_assignment>).
 
       APPEND VALUE #(
+
         username =
           lv_user
 
@@ -221,6 +231,9 @@ CLASS zcl_drj_user_role_query IMPLEMENTATION.
 
         roletext =
           <ls_assignment>-role_text
+
+        roletype =
+          <ls_assignment>-role_type
 
         validfrom =
           <ls_assignment>-from_dat
@@ -242,6 +255,7 @@ CLASS zcl_drj_user_role_query IMPLEMENTATION.
         iscompositeassignment =
           xsdbool(
             <ls_assignment>-col_flag = abap_true )
+
       ) TO lt_result.
 
     ENDLOOP.
