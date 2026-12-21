@@ -4,7 +4,8 @@
       "ADR6",
       "ADRP",
       "USR02",
-      "USR21"
+      "USR21",
+      "USR_TO_GLOBALUID"
     ]
   }
 }

@@ -95,16 +95,52 @@ CLASS zcl_drj_custom_role_analyzer IMPLEMENTATION.
       FROM zdrj_scen_api
       INTO TABLE @DATA(lt_scenario_apis).
 
-    DATA(lt_role_ids) =
-      VALUE /ui2/if_nwbc_runtime=>t_role_ids(
-        FOR ls_role IN it_roles
-        ( ls_role-role_name )
+    "Resolve selected roles to their effective functional roles.
+
+    DATA(lt_selected_roles) =
+      VALUE zcl_drj_cra_role_resolver=>tt_role_names(
+        FOR ls_selected_role IN it_roles
+        ( ls_selected_role-role_name )
       ).
 
-    DATA(lt_role_catalogs) =
-      zcl_drj_flp_start_up_utility=>get_catalogs_for_roles(
-        it_role_ids = lt_role_ids
+    zcl_drj_cra_role_resolver=>resolve(
+      EXPORTING
+        it_role_names   = lt_selected_roles
+      IMPORTING
+        et_role_mapping = DATA(lt_role_mapping)
+    ).
+
+
+    "Collect unique resolved roles for shared content retrieval.
+
+    DATA lt_resolved_roles
+      TYPE zcl_drj_cra_role_resolver=>tt_role_names.
+
+    LOOP AT lt_role_mapping
+      ASSIGNING FIELD-SYMBOL(<ls_role_mapping>).
+
+      INSERT <ls_role_mapping>-resolved_role
+        INTO TABLE lt_resolved_roles.
+
+    ENDLOOP.
+
+
+    "Retrieve catalogs once for all effective roles.
+
+    DATA(lt_role_ids) =
+      VALUE /ui2/if_nwbc_runtime=>t_role_ids(
+        FOR lv_resolved_role IN lt_resolved_roles
+        ( lv_resolved_role )
       ).
+
+    IF lt_role_ids IS NOT INITIAL.
+
+      DATA(lt_role_catalogs) =
+        zcl_drj_flp_start_up_utility=>get_catalogs_for_roles(
+          it_role_ids = lt_role_ids
+        ).
+
+    ENDIF.
 
     "--------------------------------------------------------------------
     " Collect the unique catalogs assigned to the selected input roles.
@@ -282,15 +318,23 @@ CLASS zcl_drj_custom_role_analyzer IMPLEMENTATION.
           ASSIGNING FIELD-SYMBOL(<ls_tm_key>)
           WHERE tm_catalog_id = <ls_catalog_tm>-tm_catalog_id.
 
-          "Store the complete TM relationship for this role.
-          "REF_CATALOG_ID is needed later for indirect catalog tracing.
-          INSERT VALUE #(
-            role_name       = <ls_role_catalog>-role_id
-            tm_catalog_id   = <ls_tm_key>-tm_catalog_id
-            ref_catalog_id  = <ls_tm_key>-ref_catalog_id
-            semantic_object = <ls_tm_key>-semantic_object
-            semantic_action = <ls_tm_key>-semantic_action
-          ) INTO TABLE lt_role_tms.
+          "Associate effective Target Mappings with every selected
+          "role that resolves to the current catalog role.
+
+          LOOP AT lt_role_mapping
+            ASSIGNING FIELD-SYMBOL(<ls_tm_role_mapping>)
+            USING KEY k_resolved
+            WHERE resolved_role = <ls_role_catalog>-role_id.
+
+            INSERT VALUE #(
+              role_name       = <ls_tm_role_mapping>-selected_role
+              tm_catalog_id   = <ls_tm_key>-tm_catalog_id
+              ref_catalog_id  = <ls_tm_key>-ref_catalog_id
+              semantic_object = <ls_tm_key>-semantic_object
+              semantic_action = <ls_tm_key>-semantic_action
+            ) INTO TABLE lt_role_tms.
+
+          ENDLOOP.
 
         ENDLOOP.
 
@@ -588,40 +632,67 @@ CLASS zcl_drj_custom_role_analyzer IMPLEMENTATION.
     "--------------------------------------------------------------------
     TYPES:
       BEGIN OF ty_role_api_auth,
-        role_name TYPE agr_1251-agr_name,
-        auth      TYPE agr_1251-auth,
-        object    TYPE agr_1251-object,
-        field     TYPE agr_1251-field,
-        low       TYPE agr_1251-low,
+        role_name   TYPE agr_1251-agr_name,
+        source_role TYPE agr_1251-agr_name,
+        auth        TYPE agr_1251-auth,
+        object      TYPE agr_1251-object,
+        field       TYPE agr_1251-field,
+        low         TYPE agr_1251-low,
       END OF ty_role_api_auth.
 
     DATA lt_role_api_auth TYPE SORTED TABLE OF ty_role_api_auth
       WITH NON-UNIQUE KEY
         role_name
         object
+        source_role
         auth
         field
         low.
 
 
-    "FOR ALL ENTRIES must never run with an empty input table.
-    IF it_roles IS NOT INITIAL.
+    "Read authorization data once for all effective roles.
 
-      SELECT agr_name AS role_name,
+    IF lt_resolved_roles IS NOT INITIAL.
+
+      SELECT agr_name AS source_role,
              auth,
              object,
              field,
              low
         FROM agr_1251
-        FOR ALL ENTRIES IN @it_roles
-        WHERE agr_name = @it_roles-role_name
+        FOR ALL ENTRIES IN @lt_resolved_roles
+        WHERE agr_name = @lt_resolved_roles-table_line
           AND deleted  <> 'X'
           AND ( object = 'S_SERVICE'
              OR object = 'S_START' )
-        INTO TABLE @lt_role_api_auth.
+        INTO TABLE @DATA(lt_source_api_auth).
+
+
+      "Associate authorization data with the selected roles while
+      "preserving the originating role and authorization instance.
+
+      LOOP AT lt_source_api_auth
+        ASSIGNING FIELD-SYMBOL(<ls_source_api_auth>).
+
+        LOOP AT lt_role_mapping
+          ASSIGNING FIELD-SYMBOL(<ls_api_role_mapping>)
+          USING KEY k_resolved
+          WHERE resolved_role = <ls_source_api_auth>-source_role.
+
+          INSERT VALUE #(
+            role_name   = <ls_api_role_mapping>-selected_role
+            source_role = <ls_source_api_auth>-source_role
+            auth        = <ls_source_api_auth>-auth
+            object      = <ls_source_api_auth>-object
+            field       = <ls_source_api_auth>-field
+            low         = <ls_source_api_auth>-low
+          ) INTO TABLE lt_role_api_auth.
+
+        ENDLOOP.
+
+      ENDLOOP.
 
     ENDIF.
-
     "--------------------------------------------------------------------
     " Build a compact Role -> S_SERVICE / SRV_NAME lookup.
     "
@@ -1282,19 +1353,21 @@ CLASS zcl_drj_custom_role_analyzer IMPLEMENTATION.
               xsdbool(
                 line_exists(
                   lt_role_api_auth[
-                    role_name = <ls_role>-role_name
-                    object    = 'S_START'
-                    auth      = <ls_v4_auth_candidate>-auth
-                    field     = 'AUTHPGMID'
-                    low       = 'R3TR' ] )
+                    role_name   = <ls_role>-role_name
+                    source_role = <ls_v4_auth_candidate>-source_role
+                    object      = 'S_START'
+                    auth        = <ls_v4_auth_candidate>-auth
+                    field       = 'AUTHPGMID'
+                    low         = 'R3TR' ] )
                 OR
                 line_exists(
                   lt_role_api_auth[
-                    role_name = <ls_role>-role_name
-                    object    = 'S_START'
-                    auth      = <ls_v4_auth_candidate>-auth
-                    field     = 'AUTHPGMID'
-                    low       = '*' ] )
+                    role_name   = <ls_role>-role_name
+                    source_role = <ls_v4_auth_candidate>-source_role
+                    object      = 'S_START'
+                    auth        = <ls_v4_auth_candidate>-auth
+                    field       = 'AUTHPGMID'
+                    low         = '*' ] )
               ).
 
             IF lv_has_v4_pgmid = abap_false.
@@ -1307,19 +1380,21 @@ CLASS zcl_drj_custom_role_analyzer IMPLEMENTATION.
               xsdbool(
                 line_exists(
                   lt_role_api_auth[
-                    role_name = <ls_role>-role_name
-                    object    = 'S_START'
-                    auth      = <ls_v4_auth_candidate>-auth
-                    field     = 'AUTHOBJTYP'
-                    low       = 'G4BA' ] )
+                    role_name   = <ls_role>-role_name
+                    source_role = <ls_v4_auth_candidate>-source_role
+                    object      = 'S_START'
+                    auth        = <ls_v4_auth_candidate>-auth
+                    field       = 'AUTHOBJTYP'
+                    low         = 'G4BA' ] )
                 OR
                 line_exists(
                   lt_role_api_auth[
-                    role_name = <ls_role>-role_name
-                    object    = 'S_START'
-                    auth      = <ls_v4_auth_candidate>-auth
-                    field     = 'AUTHOBJTYP'
-                    low       = '*' ] )
+                    role_name   = <ls_role>-role_name
+                    source_role = <ls_v4_auth_candidate>-source_role
+                    object      = 'S_START'
+                    auth        = <ls_v4_auth_candidate>-auth
+                    field       = 'AUTHOBJTYP'
+                    low         = '*' ] )
               ).
 
             IF lv_has_v4_objtyp = abap_false.
@@ -1583,7 +1658,7 @@ CLASS zcl_drj_custom_role_analyzer IMPLEMENTATION.
           lv_coverage = 'FULL'.
 
 
-        "Some usable coverage exists, but the scenario is not fully met.
+          "Some usable coverage exists, but the scenario is not fully met.
         ELSEIF <ls_tm_result>-covered_tm > 0
             OR <ls_api_result>-covered_api > 0
             OR <ls_tm_result>-tm_warning = abap_true
@@ -1592,7 +1667,7 @@ CLASS zcl_drj_custom_role_analyzer IMPLEMENTATION.
           lv_coverage = 'PARTIAL'.
 
 
-        "Nothing required by the scenario is covered.
+          "Nothing required by the scenario is covered.
         ELSE.
 
           lv_coverage = 'NONE'.
