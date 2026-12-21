@@ -1681,7 +1681,6 @@ CLASS zcl_drj_flp_start_up_utility IMPLEMENTATION.
         ELSE sy-uname ).
 
     TRANSLATE lv_user TO UPPER CASE.
-
     CLEAR rt_role_name.
 
 *--------------------------------------------------------------------
@@ -1702,66 +1701,143 @@ CLASS zcl_drj_flp_start_up_utility IMPLEMENTATION.
 *--------------------------------------------------------------------
 * Build user-specific role selection
 *--------------------------------------------------------------------
-    DATA(lr_user_roles) =
-      VALUE /ui2/if_fdm_role_api=>ttr_role_id(
-        FOR ls_role IN lt_user_roles
-        (
-          sign   = 'I'
-          option = 'EQ'
-          low    = ls_role-agr_name
-        )
-      ).
+    DATA lr_user_roles TYPE /ui2/cl_pfcg_utils=>tr_roles.
+
+    lr_user_roles = VALUE #(
+      FOR ls_role IN lt_user_roles
+      (
+        sign   = 'I'
+        option = 'EQ'
+        low    = ls_role-agr_name
+      )
+    ).
 
 *--------------------------------------------------------------------
-* Resolve direct and inherited Fiori content
+* Resolve composite role assignments
 *--------------------------------------------------------------------
-    DATA(lo_role_api) =
-      /ui2/cl_fdm_pfcg_role_api=>get_instance( ).
-
-    DATA(lo_role_items) =
-      lo_role_api->get_role_items(
-        itr_role_id                = lr_user_roles
-        iv_include_composite_roles = abap_true
-        iv_include_derived_roles   = abap_true
-        iv_with_catalogs           = abap_true
-        iv_with_groups             = abap_true
-        iv_with_spaces             = abap_true
-        iv_with_space_templates    = abap_true ).
-
-    IF lo_role_items IS NOT BOUND.
-      RETURN.
-    ENDIF.
+    DATA(lt_child_roles) =
+      /ui2/cl_pfcg_utils=>get_child_roles_of_comp_roles(
+        ir_roles = lr_user_roles ).
 
 *--------------------------------------------------------------------
-* Collect Fiori-relevant role IDs
+* Map assigned roles to effective menu roles
 *--------------------------------------------------------------------
-    DATA(lt_role_headers) =
-      lo_role_items->get_role_headers( ).
+    TYPES:
+      BEGIN OF ty_role_mapping,
+        assigned_role TYPE agr_name,
+        menu_role     TYPE agr_name,
+      END OF ty_role_mapping.
 
-    DATA lt_fiori_roles TYPE HASHED TABLE OF agr_name
+    DATA lt_role_mapping TYPE SORTED TABLE OF ty_role_mapping
+      WITH UNIQUE KEY assigned_role menu_role.
+
+    DATA lt_candidates TYPE SORTED TABLE OF agr_name
       WITH UNIQUE KEY table_line.
 
-    LOOP AT lt_role_headers
-      ASSIGNING FIELD-SYMBOL(<ls_header>).
+    DATA lt_menu_roles TYPE SORTED TABLE OF agr_name
+      WITH UNIQUE KEY table_line.
 
-      INSERT CONV agr_name( <ls_header>-id )
-        INTO TABLE lt_fiori_roles.
+    LOOP AT lt_user_roles INTO DATA(ls_user_role).
+
+      CLEAR lt_candidates.
+
+      INSERT ls_user_role-agr_name INTO TABLE lt_candidates.
+
+      " Composite roles without their own menu
+      IF line_exists(
+           lt_child_roles[ role_id = ls_user_role-agr_name ]
+         ).
+
+        IF /ui2/cl_pfcg_utils=>has_role_menue(
+             iv_role_id = ls_user_role-agr_name
+           ) = abap_false.
+
+          LOOP AT lt_child_roles INTO DATA(ls_child_role)
+            WHERE role_id = ls_user_role-agr_name.
+
+            INSERT ls_child_role-child_role_id
+              INTO TABLE lt_candidates.
+
+          ENDLOOP.
+
+        ENDIF.
+
+      ENDIF.
+
+      LOOP AT lt_candidates INTO DATA(lv_menu_role).
+
+        INSERT VALUE #(
+          assigned_role = ls_user_role-agr_name
+          menu_role     = lv_menu_role
+        ) INTO TABLE lt_role_mapping.
+
+        INSERT lv_menu_role INTO TABLE lt_menu_roles.
+
+        " Resolve inherited menu content
+        DATA(lv_root_role) =
+          /ui2/cl_pfcg_utils=>get_root_for_derived_role(
+            iv_role_id = lv_menu_role ).
+
+        IF lv_root_role IS NOT INITIAL.
+
+          INSERT VALUE #(
+            assigned_role = ls_user_role-agr_name
+            menu_role     = lv_root_role
+          ) INTO TABLE lt_role_mapping.
+
+          INSERT lv_root_role INTO TABLE lt_menu_roles.
+
+        ENDIF.
+
+      ENDLOOP.
 
     ENDLOOP.
 
 *--------------------------------------------------------------------
-* Restrict result to the user's assigned roles
+* Identify roles containing Fiori menu content
 *--------------------------------------------------------------------
-    LOOP AT lt_user_roles
-      ASSIGNING FIELD-SYMBOL(<ls_user_role>).
+    IF lt_menu_roles IS INITIAL.
+      RETURN.
+    ENDIF.
+
+    DATA lr_menu_roles TYPE RANGE OF agr_name.
+
+    lr_menu_roles = VALUE #(
+      FOR lv_role IN lt_menu_roles
+      (
+        sign   = 'I'
+        option = 'EQ'
+        low    = lv_role
+      )
+    ).
+
+    DATA lt_fiori_menu_roles TYPE HASHED TABLE OF agr_name
+      WITH UNIQUE KEY table_line.
+
+    SELECT DISTINCT agr_name
+      FROM agr_hier
+      WHERE agr_name IN @lr_menu_roles
+        AND reporttype = 'OT'
+        AND report IN (
+          'CAT_PROVIDER',
+          'GROUP_PROVIDER',
+          'SPACE_PROVIDER',
+          'SPACET_PROVIDER'
+        )
+      INTO TABLE @lt_fiori_menu_roles.
+
+*--------------------------------------------------------------------
+* Return the user's assigned Fiori-relevant roles
+*--------------------------------------------------------------------
+    LOOP AT lt_role_mapping INTO DATA(ls_mapping).
 
       IF line_exists(
-           lt_fiori_roles[
-             table_line = <ls_user_role>-agr_name
+           lt_fiori_menu_roles[
+             table_line = ls_mapping-menu_role
            ]
          ).
 
-        APPEND <ls_user_role>-agr_name TO rt_role_name.
+        APPEND ls_mapping-assigned_role TO rt_role_name.
 
       ENDIF.
 
@@ -1770,6 +1846,7 @@ CLASS zcl_drj_flp_start_up_utility IMPLEMENTATION.
 *--------------------------------------------------------------------
 * Return unique role names
 *--------------------------------------------------------------------
+
     SORT rt_role_name BY table_line.
 
     DELETE ADJACENT DUPLICATES FROM rt_role_name

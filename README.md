@@ -8,6 +8,8 @@ This tool analyses SAP Joule scenario prerequisites and identifies common config
 
 > **Supported environment:** SAP S/4HANA 2023 Private Cloud Edition, FPS01 or higher, with Customer Managed Joule. Installation is intended for sandbox and development systems only. See the [Installation Guide](docs/installation.md) for prerequisites and deployment instructions. Do not deploy to production based on this documentation. **Note:** This tool is READ only.
 
+**New to the tool?** Read the [Getting Started — Overview (PDF)](docs/Readiness_Inspection_and_Guidance_Tool_for_Joule_Scenarios_Getting_Started.pdf) for an illustrated introduction to Joule scenario readiness, troubleshooting and remediation guidance.
+
 ![Joule Inspector Capabilities Overview showing capability health summary, top healthy capabilities and the searchable capabilities list](assets/images/capabilities-overview.png)
 
 *Capabilities Overview — consolidated activation and authorisation health across Joule capabilities (example system data).*
@@ -72,13 +74,14 @@ This is an **investigation workflow**, not an automatic fix: activation and role
 
 | I want to… | Read |
 | --- | --- |
+| Get a practical introduction to the tool | [Getting Started — Overview (PDF)](docs/Readiness_Inspection_and_Guidance_Tool_for_Joule_Scenarios_Getting_Started.pdf) — illustrated scenario walkthrough |
 | Understand the tool and terminology | [Overview](docs/overview.md) |
 | Check compatibility and deploy to a development system | [Installation](docs/installation.md) — includes video walkthroughs |
 | Explore individual screens | [Features](docs/features.md) |
 | Find an issue affecting a user | [Common workflows](docs/workflows.md) |
 | Understand role matches and security limits | [Authorisation analysis](docs/authorisation.md) |
 | Refresh capability data | [Data synchronisation](docs/data-sync.md) |
-| Investigate a failure | [Troubleshooting](docs/troubleshooting.md) — includes SSL certificate walkthrough videos |
+| Investigate a failure | [Troubleshooting](docs/troubleshooting.md) |
 | See what is supported and what needs validation | [Scope and limitations](docs/limitations.md) |
 
 ## 📸 Screenshots and example data
@@ -87,15 +90,15 @@ Screenshots illustrate the application in an example SAP landscape; displayed ro
 
 ## 📖 Reference documentation
 
-This Markdown documentation was drafted from the supplied original manuals. The source-mapping document identifies which manual pages correspond to each Markdown topic.
+The following PDF resources provide an illustrated introduction and detailed screen-by-screen instructions. This Markdown documentation was drafted from the original user and installation manuals.
 
-| Resource | Description |
+| Document | Description |
 | --- | --- |
-| [Documentation index](docs/README.md) | Complete table of contents for this branch's documentation |
-| [Source notes](docs/source-notes.md) | PDF-to-Markdown traceability and 2023-specific implementation notes |
-| [Architecture](docs/architecture.md) | Conceptual component and data-flow view; implementation details confirmed from repository objects |
+| 📙 [Getting Started — Overview](docs/Readiness_Inspection_and_Guidance_Tool_for_Joule_Scenarios_Getting_Started.pdf) | 18-slide introduction covering architecture, scenario investigation, activation and authorisation troubleshooting, Custom Role Analyser and deployment |
+| 📘 [User Guide & Feature Reference](docs/Readiness_Inspection_and_Guidance_Tool_for_Joule_Scenarios_User_Guide_2023.pdf) | 28-page guide covering all screens, workflows and features |
+| 📗 [Installation Guide](docs/Readiness_Inspection_and_Guidance_Tool_for_Joule_Scenarios_Installation_Guide_2023.pdf) | 16-page guide covering prerequisites, abapGit import and PFCG role setup |
 
-> **Note:** Reference PDFs are not included in this compatibility branch. The Markdown documentation in `docs/` serves as the primary reference. For the original source PDFs, see the [main branch](https://github.com/SAP/readiness-tool-for-joule/tree/main/docs).
+The [source mapping](docs/source-notes.md) identifies which manual pages correspond to each Markdown topic.
 
 ## ℹ️ Project information
 
