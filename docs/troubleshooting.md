@@ -22,6 +22,26 @@ The tool and CRA assess readiness and **basic access-related prerequisites**, no
 
 The installation guide expects a temporary error during import for **`ZAPI_JOULECAPABILITY_O2`**. Activate the **Service Definition** `ZAPI_JOULECAPABILITY` and **Service Binding** `ZAPI_JOULECAPABILITY_O2` manually in ADT, then refresh abapGit. If the issue persists, verify object state, dependencies and relevant transport activation messages.
 
+## abapGit reports differences for SMIM and SUSH objects
+
+**Symptom:** During a subsequent abapGit Pull of an existing installation, abapGit proposes adding, updating, overwriting or deleting `SMIM` and `SUSH` objects.
+
+**Cause:** Differences exist between the remote repository and the `SMIM` and `SUSH` objects generated locally in the target SAP system after the initial installation and activation.
+
+**Resolution:** Deselect all objects of these two types before continuing with the Pull.
+
+| Object type | Proposed action | Required action |
+| --- | --- | --- |
+| SMIM | Add, update, overwrite or delete | Deselect |
+| SUSH | Add, update, overwrite or delete | Deselect |
+
+> [!WARNING]
+> Do not delete these objects manually, and do not accept their deletion through abapGit. Existing locally generated `SMIM` and `SUSH` objects must be preserved.
+
+Repeated pulls are not necessary merely to reconcile differences for these object types; the differences can remain visible after a successful update and can be ignored. Treat any other repository differences or activation errors as requiring review.
+
+This applies only to subsequent updates, not to the initial installation. See [Updating an existing installation](installation.md#updating-an-existing-installation) for the full procedure.
+
 ## abapGit cannot establish a trusted HTTPS connection
 
 Follow your organisation's certificate-management process and configure the required trust in transaction **STRUST**. Avoid bypassing TLS validation.
