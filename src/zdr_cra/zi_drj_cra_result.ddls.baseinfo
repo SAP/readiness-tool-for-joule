@@ -4,6 +4,7 @@
       "ZDRJ_CRA_RESULT"
     ],
     "ASSOCIATED": [
+      "ZI_DRJ_ROLETYPE",
       "ZR_DRJ_CRA_ANALYSIS"
     ]
   }

@@ -1,7 +1,8 @@
 {
   "BASEINFO": {
     "FROM": [
-      "ZI_DRJ_CRA_ROLE"
+      "ZI_DRJ_CRA_ROLE",
+      "ZI_DRJ_ROLETYPE"
     ],
     "ASSOCIATED": [
       "ZC_DRJ_CRA_ANALYSIS",

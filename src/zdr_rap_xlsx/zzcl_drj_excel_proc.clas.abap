@@ -734,6 +734,19 @@ CLASS zzcl_drj_excel_proc IMPLEMENTATION.
             line_exists(
               lt_known_sem_actions[ table_line = lv_sem_act ] ) ).
 
+        IF lv_sem_obj_exists = abap_false.
+          APPEND |[TM] '{ ls_row-functional_area }' / '{ ls_row-capability_usecase }': Semantic Object '{ lv_sem_obj }' not found in system|
+            TO ev_warnings.
+
+        ELSEIF lv_sem_act IS NOT INITIAL AND
+               NOT line_exists( lt_all_system_tms[
+                 object = lv_sem_obj
+                 action = lv_sem_act ] ).
+          APPEND |[TM] '{ ls_row-functional_area }' / '{ ls_row-capability_usecase }': Navigation Intent '{ lv_sem_obj }-{ lv_sem_act }' not found in system|
+            TO ev_warnings.
+        ENDIF.
+
+
         IF lt_catalogs IS INITIAL.
           APPEND VALUE #(
             capability_name        = lv_cap_id_cur
