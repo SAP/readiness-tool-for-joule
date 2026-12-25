@@ -84,6 +84,9 @@ This is an **investigation workflow**, not an automatic fix: activation and role
 | Investigate a failure | [Troubleshooting](docs/troubleshooting.md) |
 | See what is supported and what needs validation | [Scope and limitations](docs/limitations.md) |
 
+> [!IMPORTANT]
+> **Updating an existing installation?** When you pull updates into an existing abapGit installation, **deselect all objects of type `SMIM` and `SUSH`** on the Pull object selection screen, irrespective of the action abapGit proposes. These objects must not be added, updated, overwritten or deleted, and the locally generated objects must be preserved. This applies only to subsequent updates, not to the initial installation. See [Updating an existing installation](docs/installation.md#updating-an-existing-installation) and [abapGit reports differences for SMIM and SUSH objects](docs/troubleshooting.md#abapgit-reports-differences-for-smim-and-sush-objects).
+
 ## 📸 Screenshots and example data
 
 Screenshots illustrate the application in an example SAP landscape; displayed role names, capability counts and health results are not performance benchmarks. Before publishing, verify that the images and shown system values are cleared for public redistribution.
@@ -97,8 +100,6 @@ The following PDF resources provide an illustrated introduction and detailed scr
 | 📙 [Getting Started — Overview](docs/Readiness_Inspection_and_Guidance_Tool_for_Joule_Scenarios_Getting_Started.pdf) | 18-slide introduction covering architecture, scenario investigation, activation and authorisation troubleshooting, Custom Role Analyser and deployment |
 | 📘 [User Guide & Feature Reference](docs/Readiness_Inspection_and_Guidance_Tool_for_Joule_Scenarios_User_Guide_2023.pdf) | 28-page guide covering all screens, workflows and features |
 | 📗 [Installation Guide](docs/Readiness_Inspection_and_Guidance_Tool_for_Joule_Scenarios_Installation_Guide_2023.pdf) | 16-page guide covering prerequisites, abapGit import and PFCG role setup |
-
-The [source mapping](docs/source-notes.md) identifies which manual pages correspond to each Markdown topic.
 
 ## ℹ️ Project information
 

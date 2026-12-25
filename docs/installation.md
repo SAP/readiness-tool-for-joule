@@ -219,8 +219,40 @@ Return to abapGit and choose **Refresh** to synchronise the repository status. C
 - [ ] FLP shell-bar tool icon appears to an authorised test user
 - [ ] Basic Capabilities Overview loads after opening the tool
 
+## Updating an existing installation
+
+This section applies **only to subsequent updates** of an installation that has already been completed using sections 1–4 above. It does not change the initial installation procedure. The manual Service Binding steps in [section 3](#3-activate-and-publish-the-odata-service) belong to the initial installation and are not part of this update procedure.
+
+After the initial installation and activation, certain `SMIM` and `SUSH` objects are generated locally in the target SAP system. During a later abapGit **Pull**, differences between the remote repository and these locally generated objects may cause abapGit to propose adding, updating, overwriting or deleting them.
+
+> [!WARNING]
+> Do **not** overwrite or delete the locally generated `SMIM` and `SUSH` objects. Accepting abapGit's proposed action for these objects replaces or removes the versions generated in your system, and existing locally generated objects must be preserved. Do not delete them manually, and do not accept their deletion through abapGit, in order to obtain a clean repository status.
+
+1. Open the existing repository in abapGit (`ZABAPGIT_STANDALONE`).
+2. **Refresh** the repository status.
+3. Select **Pull**.
+4. Review the object selection screen.
+5. **Deselect all objects of type `SMIM` and `SUSH`**, irrespective of the proposed action (add, update, overwrite or delete).
+6. Review the remaining changes and continue with the Pull.
+7. Complete the applicable transport and activation steps.
+8. **Refresh** the repository status and verify the tool's functionality, for example by confirming that the Basic Capabilities Overview loads after opening the tool.
+
+Differences relating to `SMIM` and `SUSH` objects may remain visible after a successful update. These differences can be ignored; there is no need to pull repeatedly to reconcile them. This applies only to these two object types: treat any other repository differences or activation errors as requiring review.
+
+If abapGit proposes changes to these objects, see [Troubleshooting: abapGit reports differences for SMIM and SUSH objects](troubleshooting.md#abapgit-reports-differences-for-smim-and-sush-objects).
+
+### Update verification
+
+- [ ] Repository status refreshed before the Pull
+- [ ] All `SMIM` objects deselected on the Pull object selection screen
+- [ ] All `SUSH` objects deselected on the Pull object selection screen
+- [ ] No locally generated `SMIM` or `SUSH` objects deleted manually or through abapGit
+- [ ] Remaining changes reviewed, with transport and activation steps completed
+- [ ] Repository status refreshed after the Pull; any remaining `SMIM`/`SUSH` differences noted and ignored
+- [ ] Basic Capabilities Overview loads after opening the tool
+
 ## ⚠️ Important limits
 
-The installation guide does **not** document production deployment, upgrades, uninstall, rollback, automated testing or a complete security hardening procedure. Do not infer those procedures from this page. Please consult the project maintainers and release-specific instructions before making such changes.
+The installation guide does **not** document production deployment, uninstall, rollback, automated testing or a complete security hardening procedure. Updating an existing installation is documented only as the abapGit Pull procedure in [Updating an existing installation](#updating-an-existing-installation); no other upgrade scenario is documented. Do not infer other procedures from this page. Please consult the project maintainers and release-specific instructions before making such changes.
 
 [← Documentation index](README.md)
